@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cobros Diarios</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#00e5a0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cobros">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #161923;
+    --card: #1e2433;
+    --border: #2a3347;
+    --accent: #00e5a0;
+    --accent2: #ff6b35;
+    --accent3: #4d9fff;
+    --text: #e8edf5;
+    --muted: #7a8499;
+    --danger: #ff4d6d;
+    --success: #00e5a0;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: 
+      radial-gradient(ellipse 60% 40% at 80% 10%, rgba(0,229,160,0.05) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 50% at 10% 90%, rgba(77,159,255,0.05) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 20px 16px 60px; }
+
+  header { text-align: center; padding: 28px 0 24px; border-bottom: 1px solid var(--border); margin-bottom: 28px; }
+  header h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(2.4rem, 7vw, 3.8rem);
+    letter-spacing: 4px;
+    background: linear-gradient(135deg, var(--accent), var(--accent3));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1;
+  }
+  header p { color: var(--muted); font-size: .85rem; margin-top: 6px; font-family: 'IBM Plex Mono', monospace; letter-spacing: 2px; text-transform: uppercase; }
+
+  .search-wrap { position: relative; margin-bottom: 24px; }
+  .search-wrap input {
+    width: 100%; padding: 14px 20px 14px 50px;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-size: 1rem;
+    font-family: 'IBM Plex Sans', sans-serif;
+    outline: none;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .search-wrap input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,229,160,.1); }
+  .search-wrap input::placeholder { color: var(--muted); }
+  .search-wrap .ico { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 1.1rem; }
+
+  .suggestions {
+    position: absolute; top: calc(100% + 4px); left: 0; right: 0;
+    background: var(--card); border: 1.5px solid var(--border);
+    border-radius: 10px; z-index: 100; overflow: hidden;
+    box-shadow: 0 8px 30px rgba(0,0,0,.4);
+    display: none;
+  }
+  .suggestions.show { display: block; }
+  .sug-item { padding: 12px 18px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); transition: background .15s; }
+  .sug-item:last-child { border-bottom: none; }
+  .sug-item:hover { background: rgba(0,229,160,.08); }
+  .sug-item .sug-name { font-weight: 600; }
+  .sug-item .sug-saldo { font-family: 'IBM Plex Mono', monospace; font-size: .85rem; color: var(--accent2); }
+
+  .tabs { display: flex; gap: 8px; margin-bottom: 22px; }
+  .tab {
+    padding: 9px 20px; border-radius: 8px; cursor: pointer; font-size: .85rem; font-weight: 600;
+    border: 1.5px solid var(--border); background: transparent; color: var(--muted);
+    transition: all .2s; letter-spacing: .5px;
+  }
+  .tab.active { background: var(--accent); border-color: var(--accent); color: #000; }
+
+  #ficha-section { display: none; }
+  #ficha-section.show { display: block; }
+
+  .ficha-card {
+    background: var(--card); border: 1.5px solid var(--border);
+    border-radius: 16px; overflow: hidden; margin-bottom: 24px;
+    box-shadow: 0 4px 24px rgba(0,0,0,.3);
+    animation: slideIn .25s ease;
+  }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+  .ficha-header {
+    background: linear-gradient(135deg, rgba(0,229,160,.12), rgba(77,159,255,.08));
+    padding: 20px 24px; border-bottom: 1.5px solid var(--border);
+    display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px;
+  }
+  .ficha-header .nombre { font-family: 'Bebas Neue', sans-serif; font-size: 1.9rem; letter-spacing: 2px; color: var(--accent); }
+  .ficha-header .fecha-tag { font-family: 'IBM Plex Mono', monospace; font-size: .78rem; color: var(--muted); background: rgba(255,255,255,.05); padding: 4px 10px; border-radius: 20px; }
+
+  .ficha-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 0; border-bottom: 1.5px solid var(--border);
+  }
+  .ficha-stat { padding: 16px 20px; border-right: 1.5px solid var(--border); }
+  .ficha-stat:last-child { border-right: none; }
+  .ficha-stat .label { font-size: .7rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); margin-bottom: 5px; }
+  .ficha-stat .value { font-family: 'IBM Plex Mono', monospace; font-size: 1.1rem; font-weight: 600; }
+  .ficha-stat .value.green { color: var(--success); }
+  .ficha-stat .value.orange { color: var(--accent2); }
+  .ficha-stat .value.blue { color: var(--accent3); }
+  .ficha-stat .value.red { color: var(--danger); }
+
+  .cuotas-bar-wrap { padding: 16px 20px; border-bottom: 1.5px solid var(--border); }
+  .cuotas-bar-wrap .label { font-size: .7rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); margin-bottom: 10px; }
+  .cuotas-dots { display: flex; gap: 6px; flex-wrap: wrap; }
+  .cuota-dot { width: 22px; height: 22px; border-radius: 5px; border: 1.5px solid var(--border); background: transparent; transition: all .3s; }
+  .cuota-dot.pagada { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 6px rgba(0,229,160,.4); }
+  .cuota-dot.pendiente { background: rgba(255,255,255,.05); }
+
+  .pago-form { padding: 18px 20px; display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .pago-form .field { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 120px; }
+  .pago-form label { font-size: .72rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+  .pago-form input {
+    padding: 10px 14px; background: var(--surface); border: 1.5px solid var(--border);
+    border-radius: 8px; color: var(--text); font-family: 'IBM Plex Mono', monospace;
+    font-size: .9rem; outline: none; transition: border-color .2s;
+  }
+  .pago-form input:focus { border-color: var(--accent); }
+  .btn-pago {
+    padding: 10px 22px; background: var(--accent); border: none; border-radius: 8px;
+    color: #000; font-weight: 700; font-size: .9rem; cursor: pointer;
+    transition: opacity .2s, transform .1s; white-space: nowrap; align-self: flex-end;
+    font-family: 'IBM Plex Sans', sans-serif;
+  }
+  .btn-pago:hover { opacity: .85; }
+  .btn-pago:active { transform: scale(.97); }
+
+  .historial-wrap { padding: 0 20px 20px; }
+  .historial-title { font-size: .7rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); margin-bottom: 10px; margin-top: 4px; }
+  .pago-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 14px; background: rgba(255,255,255,.03); border-radius: 8px;
+    margin-bottom: 6px; border-left: 3px solid var(--accent);
+  }
+  .pago-item .pi-fecha { font-family: 'IBM Plex Mono', monospace; font-size: .78rem; color: var(--muted); }
+  .pago-item .pi-monto { font-family: 'IBM Plex Mono', monospace; font-weight: 600; color: var(--accent); }
+  .pago-item .pi-gan { font-family: 'IBM Plex Mono', monospace; font-size: .8rem; font-weight: 600; color: var(--accent2); background: rgba(255,107,53,.1); padding: 2px 8px; border-radius: 5px; }
+  .pago-item .pi-del { cursor: pointer; color: var(--danger); font-size: .8rem; opacity: .6; transition: opacity .2s; padding: 2px 6px; }
+  .pago-item .pi-del:hover { opacity: 1; }
+  .no-pagos { color: var(--muted); font-size: .85rem; text-align: center; padding: 12px 0; }
+
+  #lista-section { display: none; }
+  #lista-section.show { display: block; }
+
+  .cliente-card {
+    background: var(--card); border: 1.5px solid var(--border); border-radius: 12px;
+    padding: 16px 20px; margin-bottom: 10px; cursor: pointer;
+    transition: border-color .2s, transform .15s, box-shadow .2s;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+  }
+  .cliente-card:hover { border-color: var(--accent); transform: translateY(-1px); box-shadow: 0 4px 20px rgba(0,229,160,.1); }
+  .cc-nombre { font-weight: 700; font-size: 1rem; }
+  .cc-fecha { font-size: .75rem; color: var(--muted); font-family: 'IBM Plex Mono', monospace; }
+  .cc-right { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .cc-stat { text-align: right; }
+  .cc-stat .cl { font-size: .65rem; text-transform: uppercase; color: var(--muted); letter-spacing: 1px; }
+  .cc-stat .cv { font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: .9rem; }
+  .cc-stat .cv.green { color: var(--success); }
+  .cc-stat .cv.orange { color: var(--accent2); }
+  .badge-saldo { padding: 4px 10px; border-radius: 20px; font-size: .75rem; font-family: 'IBM Plex Mono', monospace; font-weight: 600; }
+  .badge-saldo.pagado { background: rgba(0,229,160,.15); color: var(--accent); }
+  .badge-saldo.debe { background: rgba(255,107,53,.15); color: var(--accent2); }
+
+  #nuevo-section { display: none; }
+  #nuevo-section.show { display: block; }
+
+  .form-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 16px; padding: 26px 24px; }
+  .form-card h2 { font-family: 'Bebas Neue', sans-serif; font-size: 1.6rem; letter-spacing: 2px; margin-bottom: 20px; color: var(--accent); }
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+  .form-field { display: flex; flex-direction: column; gap: 6px; }
+  .form-field label { font-size: .72rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+  .form-field input {
+    padding: 12px 14px; background: var(--surface); border: 1.5px solid var(--border);
+    border-radius: 9px; color: var(--text); font-family: 'IBM Plex Mono', monospace;
+    font-size: .92rem; outline: none; transition: border-color .2s, box-shadow .2s;
+  }
+  .form-field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,229,160,.1); }
+  .form-field input::placeholder { color: var(--muted); font-size: .85rem; }
+  .form-actions { display: flex; gap: 10px; margin-top: 20px; justify-content: flex-end; }
+  .btn-primary {
+    padding: 11px 28px; background: var(--accent); border: none; border-radius: 9px;
+    color: #000; font-weight: 700; font-size: .92rem; cursor: pointer;
+    transition: opacity .2s; font-family: 'IBM Plex Sans', sans-serif;
+  }
+  .btn-primary:hover { opacity: .85; }
+  .btn-secondary {
+    padding: 11px 22px; background: transparent; border: 1.5px solid var(--border);
+    border-radius: 9px; color: var(--muted); font-size: .92rem; cursor: pointer;
+    transition: border-color .2s, color .2s; font-family: 'IBM Plex Sans', sans-serif;
+  }
+  .btn-secondary:hover { border-color: var(--text); color: var(--text); }
+
+  .resumen-bar {
+    display: flex; gap: 0; background: var(--surface); border: 1.5px solid var(--border);
+    border-radius: 12px; overflow: hidden; margin-bottom: 20px;
+  }
+  .res-item { flex: 1; padding: 14px 16px; border-right: 1.5px solid var(--border); text-align: center; }
+  .res-item:last-child { border-right: none; }
+  .res-item .rl { font-size: .65rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); margin-bottom: 5px; }
+  .res-item .rv { font-family: 'IBM Plex Mono', monospace; font-size: 1rem; font-weight: 700; }
+  .rv.green { color: var(--success); }
+  .rv.orange { color: var(--accent2); }
+  .rv.blue { color: var(--accent3); }
+
+  .empty { text-align: center; padding: 50px 20px; color: var(--muted); }
+  .empty .ico { font-size: 2.5rem; margin-bottom: 10px; }
+  .empty p { font-size: .9rem; }
+
+  .toast {
+    position: fixed; bottom: 24px; right: 20px; z-index: 999;
+    background: var(--accent); color: #000; font-weight: 700; font-size: .88rem;
+    padding: 12px 20px; border-radius: 10px;
+    box-shadow: 0 4px 20px rgba(0,229,160,.3);
+    animation: toastIn .25s ease; font-family: 'IBM Plex Sans', sans-serif;
+  }
+  @keyframes toastIn { from { opacity:0; transform: translateY(10px); } to { opacity:1; transform: translateY(0); } }
+
+  .btn-eliminar-cliente {
+    background: transparent; border: 1.5px solid var(--danger); color: var(--danger);
+    padding: 6px 14px; border-radius: 7px; font-size: .78rem; cursor: pointer;
+    transition: all .2s; font-family: 'IBM Plex Sans', sans-serif;
+  }
+  .btn-eliminar-cliente:hover { background: var(--danger); color: #fff; }
+
+  /* Banner instalar PWA */
+  #install-banner {
+    display: none; position: fixed; bottom: 0; left: 0; right: 0; z-index: 888;
+    background: var(--card); border-top: 1.5px solid var(--accent);
+    padding: 14px 20px; flex-direction: row; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  #install-banner.show { display: flex; }
+  #install-banner p { font-size: .88rem; color: var(--text); }
+  #install-banner strong { color: var(--accent); }
+  .btn-install { padding: 9px 20px; background: var(--accent); border: none; border-radius: 8px; color: #000; font-weight: 700; font-size: .85rem; cursor: pointer; white-space: nowrap; font-family: 'IBM Plex Sans', sans-serif; }
+  .btn-install-close { background: transparent; border: none; color: var(--muted); font-size: 1.2rem; cursor: pointer; padding: 4px 8px; }
+
+  @media (max-width: 500px) {
+    .ficha-grid { grid-template-columns: repeat(2, 1fr); }
+    .ficha-stat { border-right: none; border-bottom: 1.5px solid var(--border); }
+    .ficha-stat:nth-child(odd) { border-right: 1.5px solid var(--border); }
+    .ficha-stat:last-child, .ficha-stat:nth-last-child(2):nth-child(odd) { border-bottom: none; }
+    .resumen-bar { flex-direction: column; }
+    .res-item { border-right: none; border-bottom: 1.5px solid var(--border); }
+    .res-item:last-child { border-bottom: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>COBROS DIARIOS</h1>
+    <p>Sistema de control de pagos</p>
+  </header>
+
+  <div class="search-wrap">
+    <span class="ico">🔍</span>
+    <input type="text" id="buscador" placeholder="Buscar cliente por nombre..." autocomplete="off">
+    <div class="suggestions" id="suggestions"></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="setTab('lista')">📋 Clientes</button>
+    <button class="tab" onclick="setTab('nuevo')">➕ Nuevo Cliente</button>
+  </div>
+
+  <div id="ficha-section">
+    <div class="ficha-card" id="ficha-card"></div>
+    <button class="btn-secondary" onclick="cerrarFicha()" style="margin-bottom:18px;">← Volver a lista</button>
+  </div>
+
+  <div id="lista-section" class="show">
+    <div class="resumen-bar" id="resumen-bar"></div>
+    <div id="lista-clientes"></div>
+  </div>
+
+  <div id="nuevo-section">
+    <div class="form-card">
+      <h2>AGREGAR CLIENTE</h2>
+      <div class="form-grid">
+        <div class="form-field"><label>Nombre completo</label><input id="f-nombre" type="text" placeholder="Ej: Juan Pérez"></div>
+        <div class="form-field"><label>Fecha</label><input id="f-fecha" type="date"></div>
+        <div class="form-field"><label>Monto total ($)</label><input id="f-monto" type="number" placeholder="0.00" min="0" step="0.01"></div>
+        <div class="form-field"><label>Cantidad de cuotas</label><input id="f-cuotas" type="number" placeholder="Ej: 12" min="1"></div>
+        <div class="form-field" style="background:rgba(0,229,160,.06);border:1.5px solid rgba(0,229,160,.2);border-radius:9px;padding:12px 14px;justify-content:center;">
+          <label style="color:var(--accent);">Ganancia (auto)</label>
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:.92rem;color:var(--accent);font-weight:600;" id="preview-ganancia">55% por cuota</span>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn-secondary" onclick="setTab('lista')">Cancelar</button>
+        <button class="btn-primary" onclick="agregarCliente()">Guardar Cliente</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Banner instalar -->
+<div id="install-banner">
+  <p>📲 Instalá <strong>Cobros Diarios</strong> como app</p>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <button class="btn-install" id="btn-install">Instalar</button>
+    <button class="btn-install-close" onclick="cerrarBanner()">✕</button>
+  </div>
+</div>
+
+<script>
+// ---- PWA ----
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('install-banner').classList.add('show');
+});
+
+document.getElementById('btn-install').addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  if (outcome === 'accepted') toast('✅ App instalada correctamente');
+  deferredPrompt = null;
+  cerrarBanner();
+});
+
+window.addEventListener('appinstalled', () => {
+  cerrarBanner();
+  toast('✅ App instalada');
+});
+
+function cerrarBanner() {
+  document.getElementById('install-banner').classList.remove('show');
+}
+
+// ---- ESTADO ----
+let clientes = JSON.parse(localStorage.getItem('cobros_clientes') || '[]');
+let clienteActivo = null;
+
+function guardar() {
+  localStorage.setItem('cobros_clientes', JSON.stringify(clientes));
+}
+
+function fmt(n) {
+  return '$' + parseFloat(n || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+function fmtFecha(f) {
+  if (!f) return '-';
+  const [y, m, d] = f.split('-');
+  return `${d}/${m}/${y}`;
+}
+
+// ---- TABS ----
+function setTab(tab) {
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    t.classList.toggle('active', (i === 0 && tab === 'lista') || (i === 1 && tab === 'nuevo'));
+  });
+  document.getElementById('lista-section').classList.toggle('show', tab === 'lista');
+  document.getElementById('nuevo-section').classList.toggle('show', tab === 'nuevo');
+  document.getElementById('ficha-section').classList.remove('show');
+  if (tab === 'lista') renderLista();
+  if (tab === 'nuevo') {
+    document.getElementById('f-fecha').value = new Date().toISOString().split('T')[0];
+  }
+}
+
+// ---- BUSCADOR ----
+document.getElementById('buscador').addEventListener('input', function() {
+  const q = this.value.trim().toLowerCase();
+  const box = document.getElementById('suggestions');
+  if (!q) { box.classList.remove('show'); return; }
+  const res = clientes.filter(c => c.nombre.toLowerCase().includes(q));
+  if (!res.length) { box.classList.remove('show'); return; }
+  box.innerHTML = res.map(c => {
+    const saldo = getSaldo(c);
+    return `<div class="sug-item" onclick="abrirFicha('${c.id}')">
+      <span class="sug-name">${c.nombre}</span>
+      <span class="sug-saldo">${fmt(saldo)} pendiente</span>
+    </div>`;
+  }).join('');
+  box.classList.add('show');
+});
+
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('.search-wrap')) {
+    document.getElementById('suggestions').classList.remove('show');
+  }
+});
+
+// ---- CALCULOS ----
+function getSaldo(c) {
+  const totalPagado = (c.pagos || []).reduce((a, p) => a + p.monto, 0);
+  return Math.max(0, c.monto - totalPagado);
+}
+function getCuotasPagadas(c) {
+  const totalPagado = (c.pagos || []).reduce((a, p) => a + p.monto, 0);
+  const valorCuota = c.monto / c.cuotas;
+  return Math.min(c.cuotas, Math.floor(totalPagado / valorCuota));
+}
+function getCuotasRestantes(c) {
+  return c.cuotas - getCuotasPagadas(c);
+}
+
+// ---- FICHA ----
+function abrirFicha(id) {
+  document.getElementById('suggestions').classList.remove('show');
+  document.getElementById('buscador').value = '';
+  clienteActivo = id;
+  document.getElementById('lista-section').classList.remove('show');
+  document.getElementById('nuevo-section').classList.remove('show');
+  document.getElementById('ficha-section').classList.add('show');
+  renderFicha();
+}
+
+function cerrarFicha() {
+  clienteActivo = null;
+  document.getElementById('ficha-section').classList.remove('show');
+  setTab('lista');
+}
+
+function renderFicha() {
+  const c = clientes.find(x => x.id === clienteActivo);
+  if (!c) return;
+
+  const totalPagado = (c.pagos || []).reduce((a, p) => a + p.monto, 0);
+  const saldo = getSaldo(c);
+  const cuotasPagadas = getCuotasPagadas(c);
+  const cuotasRestantes = getCuotasRestantes(c);
+  const valorCuota = c.monto / c.cuotas;
+  const gananciaPorCuota = valorCuota * 0.55;
+  const gananciaAcumulada = gananciaPorCuota * cuotasPagadas;
+  const gananciaTotal = gananciaPorCuota * c.cuotas;
+
+  let dots = '';
+  for (let i = 0; i < c.cuotas; i++) {
+    dots += `<div class="cuota-dot ${i < cuotasPagadas ? 'pagada' : 'pendiente'}" title="Cuota ${i+1}"></div>`;
+  }
+
+  let histHTML = '';
+  if (!c.pagos || !c.pagos.length) {
+    histHTML = '<p class="no-pagos">Sin pagos registrados aún</p>';
+  } else {
+    [...c.pagos].reverse().forEach((p, i) => {
+      const realI = c.pagos.length - 1 - i;
+      const ganPago = p.monto * 0.55;
+      histHTML += `<div class="pago-item">
+        <span class="pi-fecha">${fmtFecha(p.fecha)}</span>
+        <span class="pi-monto">${fmt(p.monto)}</span>
+        <span class="pi-gan" title="Ganancia de este pago">+${fmt(ganPago)}</span>
+        <span class="pi-del" onclick="eliminarPago('${c.id}', ${realI})" title="Eliminar">✕</span>
+      </div>`;
+    });
+  }
+
+  document.getElementById('ficha-card').innerHTML = `
+    <div class="ficha-header">
+      <div>
+        <div class="nombre">${c.nombre}</div>
+        <div class="fecha-tag">Alta: ${fmtFecha(c.fecha)}</div>
+      </div>
+      <button class="btn-eliminar-cliente" onclick="eliminarCliente('${c.id}')">🗑 Eliminar</button>
+    </div>
+    <div class="ficha-grid">
+      <div class="ficha-stat"><div class="label">Monto Total</div><div class="value blue">${fmt(c.monto)}</div></div>
+      <div class="ficha-stat"><div class="label">Cuota</div><div class="value">${fmt(valorCuota)}</div></div>
+      <div class="ficha-stat"><div class="label">Gan. x Cuota (55%)</div><div class="value orange">${fmt(gananciaPorCuota)}</div></div>
+      <div class="ficha-stat"><div class="label">Pagado</div><div class="value green">${fmt(totalPagado)}</div></div>
+      <div class="ficha-stat"><div class="label">Saldo Pendiente</div><div class="value ${saldo > 0 ? 'orange' : 'green'}">${fmt(saldo)}</div></div>
+    </div>
+    <div class="cuotas-bar-wrap">
+      <div class="label">Cuotas: ${cuotasPagadas} pagadas · ${cuotasRestantes} pendientes de ${c.cuotas}</div>
+      <div class="cuotas-dots">${dots}</div>
+    </div>
+    <div class="pago-form">
+      <div class="field"><label>Monto del Pago</label><input type="number" id="pago-monto" placeholder="0.00" min="0.01" step="0.01"></div>
+      <div class="field"><label>Fecha del Pago</label><input type="date" id="pago-fecha" value="${new Date().toISOString().split('T')[0]}"></div>
+      <button class="btn-pago" onclick="registrarPago('${c.id}')">💰 Registrar Pago</button>
+    </div>
+    <div class="historial-wrap">
+      <div class="historial-title">Historial de pagos (${(c.pagos||[]).length})</div>
+      ${histHTML}
+    </div>
+  `;
+}
+
+function registrarPago(id) {
+  const c = clientes.find(x => x.id === id);
+  const monto = parseFloat(document.getElementById('pago-monto').value);
+  const fecha = document.getElementById('pago-fecha').value;
+  if (!monto || monto <= 0) return toast('⚠️ Ingresa un monto válido');
+  if (!fecha) return toast('⚠️ Selecciona la fecha');
+  const saldo = getSaldo(c);
+  if (monto > saldo) return toast('⚠️ El pago supera el saldo pendiente');
+  c.pagos = c.pagos || [];
+  c.pagos.push({ monto, fecha });
+  guardar();
+  renderFicha();
+  toast('✅ Pago registrado');
+}
+
+function eliminarPago(id, idx) {
+  mostrarConfirm('¿Eliminar este pago?', () => {
+    const c = clientes.find(x => x.id === id);
+    c.pagos.splice(idx, 1);
+    guardar();
+    renderFicha();
+    toast('Pago eliminado');
+  });
+}
+
+function eliminarCliente(id) {
+  mostrarConfirm('¿Eliminar este cliente y todos sus pagos? Esta acción no se puede deshacer.', () => {
+    clientes = clientes.filter(x => x.id !== id);
+    guardar();
+    cerrarFicha();
+    toast('Cliente eliminado');
+  });
+}
+
+function mostrarConfirm(msg, onSi) {
+  const overlay = document.createElement('div');
+  overlay.style.cssText = `position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;`;
+  overlay.innerHTML = `
+    <div style="background:#1e2433;border:1.5px solid #2a3347;border-radius:16px;padding:28px 24px;max-width:340px;width:100%;text-align:center;">
+      <div style="font-size:2rem;margin-bottom:12px;">⚠️</div>
+      <p style="color:#e8edf5;font-size:.95rem;line-height:1.5;margin-bottom:22px;">${msg}</p>
+      <div style="display:flex;gap:10px;justify-content:center;">
+        <button id="confirm-no" style="flex:1;padding:11px;background:transparent;border:1.5px solid #2a3347;border-radius:9px;color:#7a8499;font-size:.9rem;cursor:pointer;font-family:'IBM Plex Sans',sans-serif;">Cancelar</button>
+        <button id="confirm-si" style="flex:1;padding:11px;background:#ff4d6d;border:none;border-radius:9px;color:#fff;font-weight:700;font-size:.9rem;cursor:pointer;font-family:'IBM Plex Sans',sans-serif;">Eliminar</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  document.getElementById('confirm-si').onclick = () => { overlay.remove(); onSi(); };
+  document.getElementById('confirm-no').onclick = () => overlay.remove();
+}
+
+// ---- AGREGAR CLIENTE ----
+function agregarCliente() {
+  const nombre = document.getElementById('f-nombre').value.trim();
+  const fecha = document.getElementById('f-fecha').value;
+  const monto = parseFloat(document.getElementById('f-monto').value);
+  const cuotas = parseInt(document.getElementById('f-cuotas').value);
+
+  if (!nombre) return toast('⚠️ Escribe el nombre del cliente');
+  if (!fecha) return toast('⚠️ Selecciona la fecha');
+  if (!monto || monto <= 0) return toast('⚠️ Ingresa un monto válido');
+  if (!cuotas || cuotas < 1) return toast('⚠️ Ingresa la cantidad de cuotas');
+
+  const valorCuota = monto / cuotas;
+  const ganancia = valorCuota * 0.55 * cuotas;
+
+  const nuevo = {
+    id: Date.now().toString(),
+    nombre, fecha, monto, cuotas, ganancia,
+    pagos: []
+  };
+  clientes.unshift(nuevo);
+  guardar();
+  ['f-nombre','f-monto','f-cuotas'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f-fecha').value = new Date().toISOString().split('T')[0];
+  toast('✅ Cliente agregado');
+  setTab('lista');
+}
+
+// ---- LISTA ----
+function renderLista() {
+  const contenedor = document.getElementById('lista-clientes');
+  const resumen = document.getElementById('resumen-bar');
+
+  if (!clientes.length) {
+    resumen.innerHTML = '';
+    contenedor.innerHTML = `<div class="empty"><div class="ico">📂</div><p>Aún no hay clientes. Agrega el primero.</p></div>`;
+    return;
+  }
+
+  let totalMonto = 0, totalPagado = 0, totalSaldo = 0, totalGanancia = 0;
+  clientes.forEach(c => {
+    totalMonto += c.monto;
+    const pagado = (c.pagos || []).reduce((a, p) => a + p.monto, 0);
+    totalPagado += pagado;
+    totalSaldo += getSaldo(c);
+    const valorCuota = c.monto / c.cuotas;
+    totalGanancia += valorCuota * 0.55 * getCuotasPagadas(c);
+  });
+
+  resumen.innerHTML = `
+    <div class="res-item"><div class="rl">Clientes</div><div class="rv blue">${clientes.length}</div></div>
+    <div class="res-item"><div class="rl">Total Prestado</div><div class="rv">${fmt(totalMonto)}</div></div>
+    <div class="res-item"><div class="rl">Cobrado</div><div class="rv green">${fmt(totalPagado)}</div></div>
+    <div class="res-item"><div class="rl">Por Cobrar</div><div class="rv orange">${fmt(totalSaldo)}</div></div>
+    <div class="res-item"><div class="rl">Ganancias</div><div class="rv green">${fmt(totalGanancia)}</div></div>
+  `;
+
+  contenedor.innerHTML = clientes.map(c => {
+    const saldo = getSaldo(c);
+    const cuotasPag = getCuotasPagadas(c);
+    const isPagado = saldo === 0;
+    return `<div class="cliente-card" onclick="abrirFicha('${c.id}')">
+      <div>
+        <div class="cc-nombre">${c.nombre}</div>
+        <div class="cc-fecha">${fmtFecha(c.fecha)}</div>
+      </div>
+      <div class="cc-right">
+        <div class="cc-stat"><div class="cl">Cuotas</div><div class="cv">${cuotasPag}/${c.cuotas}</div></div>
+        <div class="cc-stat"><div class="cl">Saldo</div><div class="cv orange">${fmt(saldo)}</div></div>
+        <span class="badge-saldo ${isPagado ? 'pagado' : 'debe'}">${isPagado ? '✓ Pagado' : 'Debe'}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ---- TOAST ----
+function toast(msg) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2500);
+}
+
+// ---- INIT ----
+document.getElementById('f-fecha').value = new Date().toISOString().split('T')[0];
+renderLista();
+</script>
+</body>
+</html>
